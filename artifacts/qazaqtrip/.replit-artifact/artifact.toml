@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "QazaqTrip"
+description = "Туристическая платформа Казахстана: достопримечательности, интерактивная карта, маршруты, бюджет и демонстрационный AI-помощник на трёх языках."
+version = "1.0.0"
+id = "artifacts/qazaqtrip"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21662
+
+[services.development]
+run = "pnpm --filter @workspace/qazaqtrip run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/qazaqtrip", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/qazaqtrip/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21662"
+BASE_PATH = "/"
