@@ -27,7 +27,20 @@ if (!basePath) {
   );
 }
 
+const supabaseUrl = process.env.SUPABASE_URL || "";
+const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || "";
+if (supabaseKey && !supabaseKey.startsWith("sb_publishable_")) {
+  // Legacy JWTs are deliberately not accepted: avoids accidentally bundling service_role.
+  throw new Error("SUPABASE_PUBLISHABLE_KEY must be a Supabase sb_publishable key, never a secret key.");
+}
+if (supabaseUrl && new URL(supabaseUrl).protocol !== "https:") {
+  throw new Error("SUPABASE_URL must use HTTPS.");
+}
+
 export default defineConfig({
+  define: {
+    __SUPABASE_CONFIG__: JSON.stringify({ url: supabaseUrl, key: supabaseKey }),
+  },
   base: basePath,
   plugins: [
     react(),

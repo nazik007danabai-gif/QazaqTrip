@@ -8,9 +8,13 @@ import {
 import { Logo } from "@/components/common";
 import { REGIONS, type Lang, type RegionId } from "@/data/places";
 import { useI18n, type DictKey } from "@/lib/i18n";
-import { budgetStore, draftStore, favStore, profileStore, routesStore, budgetPrefillStore, useStore } from "@/lib/store";
+import { budgetStore, chatStore, draftStore, favStore, profileStore, routesStore, budgetPrefillStore, useStore } from "@/lib/store";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { authText, authErrorKey, type AuthKey } from "@/lib/auth-copy";
+import { supabase, authRedirect } from "@/lib/supabase";
+import { hydrate, mergeLegacy, readLegacy, snapshot } from "@/lib/travel-data";
 
 const NAV: { href: string; key: DictKey }[] = [
   { href: "/", key: "nav_home" },
@@ -52,7 +56,21 @@ export function LangSwitch({ className }: { className?: string }) {
 const isActive = (loc: string, href: string) => (href === "/" ? loc === "/" : loc.startsWith(href));
 
 function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
+  const { session, signOut } = useAuth();
+  const a = (key: Parameters<typeof authText>[1]) => authText(lang, key);
+  const [, navigate] = useLocation();
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<AuthKey | null>(null);
+  const [legacyAvailable, setLegacyAvailable] = useState(() => Boolean(readLegacy()));
+  const hasGoogle = session?.user.identities?.some(identity => identity.provider === "google");
+  const perform = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setActionError(null);
+    try { await fn(); } catch (error) {
+      setActionError(authErrorKey(error));
+    } finally { setBusy(false); }
+  };
   const profile = useStore(profileStore);
   const favs = useStore(favStore);
   const routes = useStore(routesStore);
@@ -62,6 +80,7 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (open) {
+      setActionError(null);
       setName(profile.name);
       setHome(profile.homeRegion);
     }
@@ -75,6 +94,19 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           <SheetTitle className="font-display text-2xl">{profile.name || t("profile_title")}</SheetTitle>
           <SheetDescription>{t("profile_sub")}</SheetDescription>
         </SheetHeader>
+        {actionError && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{a(actionError)}</p>}
+        <div className="mt-4 space-y-2 break-all text-sm text-muted-foreground">
+          {session?.user.email && <p>{session.user.email}</p>}
+          {session?.user.phone && <p>+{session.user.phone}</p>}
+          {session?.user.created_at && <p>{t("created")}: {new Date(session.user.created_at).toLocaleDateString(lang === "en" ? "en-GB" : lang === "kk" ? "kk-KZ" : "ru-RU")}</p>}
+        </div>
+        {hasGoogle ? <p className="mt-4 text-sm text-primary">{a("linked")}</p> : <button disabled={busy} onClick={() => void perform(async () => {
+          const { error } = await supabase!.auth.linkIdentity({ provider: "google", options: { redirectTo: authRedirect("/callback") } });
+          if (error) throw error;
+        })} className="mt-4 w-full rounded-full border border-border px-4 py-3 text-sm disabled:opacity-50">{a("linkGoogle")}</button>}
+        <button data-testid="button-logout" disabled={busy} onClick={() => void perform(async () => {
+          await signOut(); onOpenChange(false); navigate("/login", { replace: true });
+        })} className="mt-3 w-full rounded-full bg-primary px-4 py-3 text-sm text-primary-foreground disabled:opacity-50">{a("logout")}</button>
         <div className="mt-6 grid grid-cols-3 gap-2">
           {[
             [favs.length, t("stats_saved")],
@@ -92,7 +124,7 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           onSubmit={(e) => {
             e.preventDefault();
             profileStore.set({ name: name.trim().slice(0, 40), homeRegion: home });
-            toast({ title: t("saved_profile") });
+            toast({ title: a("syncing") });
           }}
         >
           <label className="block text-sm font-medium">
@@ -113,6 +145,14 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           </div>
           <button data-testid="button-save-profile" className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-primary-foreground transition active:scale-[0.98]">{t("save")}</button>
         </form>
+        {legacyAvailable && <button type="button" className="mt-5 text-left text-sm text-primary underline" onClick={() => {
+          if (!window.confirm(a("legacyConfirm"))) return;
+          const legacy = readLegacy();
+          if (!legacy) return;
+          hydrate(mergeLegacy(snapshot(), legacy));
+          setLegacyAvailable(false);
+          toast({ title: a("syncing") });
+        }}>{a("legacy")}</button>}
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-xs text-muted-foreground">
           <Sparkles className="mb-1 h-4 w-4 text-accent" />
           {t("ai_demo")}
@@ -132,8 +172,7 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
                 data-testid="button-confirm-clear"
                 className="rounded-full bg-destructive text-destructive-foreground"
                 onClick={() => {
-                  [favStore, routesStore, draftStore, budgetStore, profileStore, budgetPrefillStore].forEach((s) => s.reset());
-                  localStorage.removeItem("qt.chat");
+                  [favStore, routesStore, draftStore, budgetStore, profileStore, budgetPrefillStore, chatStore].forEach((s) => s.reset());
                   toast({ title: t("cleared") });
                   onOpenChange(false);
                 }}
@@ -150,7 +189,8 @@ function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 
 export function Layout({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
+  const { sync, retry } = useAuth();
   const [mobile, setMobile] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -223,6 +263,10 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
+      {sync !== "ready" && <div role={sync === "saving" ? "status" : "alert"} className={cn("sticky top-16 z-40 border-y px-4 py-3 text-center text-sm", sync === "saving" ? "border-border bg-secondary" : "border-destructive/30 bg-background text-destructive")}>
+        {authText(lang, sync === "saving" ? "syncing" : sync === "conflict" ? "conflict" : "syncError")}
+        {sync === "error" && <button onClick={retry} className="ml-3 underline">{authText(lang, "retry")}</button>}
+      </div>}
       <main className="flex-1">{children}</main>
 
       <footer className="mt-24 bg-primary text-primary-foreground">

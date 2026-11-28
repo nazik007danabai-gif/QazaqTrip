@@ -4,11 +4,10 @@ import { ArrowUp, Info, RotateCcw, Sparkles, Trash2, AlertTriangle, Route as Rou
 import { aiProvider, type AiMessage } from "@/lib/ai-service";
 import { photo, placeById } from "@/data/places";
 import { useI18n, type DictKey } from "@/lib/i18n";
-import { draftStore } from "@/lib/store";
+import { chatStore, draftStore, useStore } from "@/lib/store";
 import { Logo, useSeo } from "@/components/common";
 import { toast } from "@/hooks/use-toast";
 
-const CHAT_KEY = "qt.chat";
 const QUICK: DictKey[] = ["q1", "q2", "q3", "q4"];
 
 function inline(s: string): ReactNode[] {
@@ -29,18 +28,16 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-const load = (): AiMessage[] => {
-  try {
-    return JSON.parse(localStorage.getItem(CHAT_KEY) || "[]") as AiMessage[];
-  } catch {
-    return [];
-  }
-};
-
 export default function AiPage() {
   const { t, tr, lang } = useI18n();
   useSeo(t("ai_title"), t("ai_teaser_sub"));
-  const [msgs, setMsgs] = useState<AiMessage[]>(load);
+  const msgs = useStore(chatStore);
+  const setMsgs = (value: AiMessage[]) => chatStore.set(value.slice(-40));
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -51,7 +48,6 @@ export default function AiPage() {
   const qParamDone = useRef(false);
 
   useEffect(() => {
-    localStorage.setItem(CHAT_KEY, JSON.stringify(msgs.slice(-40)));
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, busy]);
 
@@ -60,11 +56,12 @@ export default function AiPage() {
     setError(false);
     try {
       const reply = await aiProvider.reply(history, lang);
+      if (!active.current) return;
       setMsgs([...history, reply]);
     } catch {
-      setError(true);
+      if (active.current) setError(true);
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 

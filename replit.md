@@ -29,7 +29,10 @@ QazaqTrip helps travelers discover Kazakhstan, plan itineraries, estimate trip b
 ## Architecture decisions
 
 - This first release is a working educational demonstration, not a booking service.
-- Favorites and itineraries stay in the visitor's browser using localStorage, as requested. They are not synchronized across devices.
+- Supabase Auth now protects the application. Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (only `sb_publishable_` keys are accepted) before building. Never use a service role or secret key in the frontend.
+- Apply `supabase/migrations/202611280001_auth_and_travel.sql` in Supabase first. See `SUPABASE_SETUP.md` for email/SMTP, Google OAuth/manual identity linking, SMS OTP and production checks.
+- Favorites, routes, draft, budgets, the last 40 chat messages and profile now load/save to RLS-protected Supabase rows. Personal stores are memory-only; SDK manages persistent auth sessions. Old guest localStorage data is preserved for explicit profile import, never assigned automatically.
+- Writes are debounced, transactional and version-checked. Do not remove sync errors, conflict handling, or the pending-write guard on logout.
 - The AI assistant may use an explicitly labeled demonstration provider; never present its recommendations or estimated prices as verified current facts.
 - Future real AI providers must connect through the server. Never embed provider credentials in browser code.
 
