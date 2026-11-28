@@ -12,7 +12,7 @@ beforeEach(() => { values.clear(); clearPersonalMemory(); });
 describe("validation and private stores", () => {
   it("normalizes Kazakhstan and international numbers to E.164", () => {
     expect(phoneE164("+7", "(701) 123-45-67")).toBe("+77011234567");
-    expect(phoneE164("+7", "87011234567")).toBeNull();
+    expect(phoneE164("+7", "87011234567")).toBe("+77011234567");
     expect(phoneE164("+7", "123")).toBeNull();
     expect(phoneE164("+44", "7700900123")).toBe("+447700900123");
     expect(phoneE164("+7", "abc1234567")).toBeNull();

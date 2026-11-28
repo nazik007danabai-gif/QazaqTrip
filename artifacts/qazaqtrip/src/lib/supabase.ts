@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { authRedirectUrl, canonicalAuthEntry, type AuthUrlContext } from "./auth-redirect";
+import { createAuthDiagnosticFetch } from "./auth-diagnostics";
 
 declare const __SUPABASE_CONFIG__: { url: string; key: string; authOrigin: string };
 const config = __SUPABASE_CONFIG__;
@@ -15,6 +16,7 @@ if (canonicalEntry) window.location.replace(canonicalEntry);
 // Only the public project URL and publishable (or legacy anon) key belong in a browser.
 // Never pass service_role or sb_secret keys through Vite.
 export const supabase = !canonicalEntry && config.url && config.key ? createClient(config.url, config.key, {
+  global: { fetch: createAuthDiagnosticFetch(config.url) },
   auth: {
     flowType: "pkce",
     persistSession: true,

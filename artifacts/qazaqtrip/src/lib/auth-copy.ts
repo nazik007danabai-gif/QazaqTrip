@@ -29,10 +29,16 @@ const messages = {
   resetSent: ["Если аккаунт существует, письмо со ссылкой отправлено. Проверьте также спам.", "Аккаунт бар болса, сілтемесі бар хат жіберілді. Спамды да тексеріңіз.", "If an account exists, a reset link has been sent. Check spam too."],
   passwordUpdated: ["Пароль изменён. Войдите с новым паролем.", "Құпиясөз өзгертілді. Жаңа құпиясөзбен кіріңіз.", "Password updated. Log in with your new password."],
   invalid: ["Проверьте данные. Пароли должны совпадать, номер — содержать код страны.", "Деректерді тексеріңіз. Құпиясөздер сәйкес келуі, нөмірде ел коды болуы керек.", "Check your details. Passwords must match and phone numbers need a country code."],
-  error: ["Не удалось выполнить запрос. Проверьте соединение и попробуйте ещё раз.", "Сұрау орындалмады. Байланысты тексеріп, қайталап көріңіз.", "Request failed. Check your connection and try again."],
+  error: ["Запрос авторизации завершился ошибкой. Откройте технические подробности для диагностики.", "Кіру сұрауында қате болды. Диагностика үшін техникалық мәліметтерді ашыңыз.", "Authentication request failed. Open the technical details for diagnostics."],
   credentials: ["Неверные данные для входа или почта ещё не подтверждена.", "Кіру деректері қате немесе пошта әлі расталмаған.", "Invalid login details or email not confirmed yet."],
   otpError: ["Код неверен или истёк. Запросите новый.", "Код қате немесе мерзімі өткен. Жаңасын сұраңыз.", "Code is invalid or expired. Request a new one."],
-  rate: ["Слишком много запросов. Подождите перед повторной попыткой.", "Сұрау тым көп. Қайталаудан бұрын күтіңіз.", "Too many requests. Wait before trying again."],
+  rate: ["Supabase отклонил запрос по лимиту. Администратору нужно проверить Auth Rate Limits.", "Supabase сұрауды лимитке байланысты қабылдамады. Әкімші Auth Rate Limits баптауларын тексеруі керек.", "Supabase rejected the request due to a rate limit. An administrator must check Auth Rate Limits."],
+  emailRate: ["Достигнут серверный лимит отправки писем. Администратору нужно проверить SMTP и Email Rate Limits в Supabase.", "Хат жіберудің серверлік лимитіне жетті. Әкімші Supabase ішіндегі SMTP және Email Rate Limits баптауларын тексеруі керек.", "The server email sending limit was reached. An administrator must check SMTP and Email Rate Limits in Supabase."],
+  smsRate: ["Достигнут лимит отправки SMS. Администратору нужно проверить SMS Rate Limits и квоту провайдера.", "SMS жіберу лимитіне жетті. Әкімші SMS Rate Limits және провайдер квотасын тексеруі керек.", "The SMS sending limit was reached. An administrator must check SMS Rate Limits and provider quotas."],
+  phoneProvider: ["В Supabase выключен вход по телефону или недоступен SMS-провайдер. Нужна настройка Phone Provider.", "Supabase ішінде телефонмен кіру өшірілген немесе SMS провайдері қолжетімсіз. Phone Provider баптауы қажет.", "Phone sign-in is disabled in Supabase or the SMS provider is unavailable. Phone Provider configuration is required."],
+  emailDelivery: ["Supabase отклонил отправку письма. Администратору нужно проверить Email Provider, SMTP и Auth Logs.", "Supabase хат жіберуді қабылдамады. Әкімші Email Provider, SMTP және Auth Logs тексеруі керек.", "Supabase rejected email delivery. An administrator must check Email Provider, SMTP and Auth Logs."],
+  smsDelivery: ["SMS-провайдер не отправил сообщение. Администратору нужно проверить его настройки, баланс и разрешённые страны.", "SMS провайдері хабарламаны жібермеді. Әкімші оның баптауларын, балансын және рұқсат етілген елдерді тексеруі керек.", "The SMS provider could not send the message. An administrator must check configuration, balance and allowed countries."],
+  diagnosticDetails: ["Технические подробности без личных данных", "Жеке деректерсіз техникалық мәліметтер", "Technical details without personal data"],
   unavailable: ["Авторизация ещё не настроена", "Авторизация әлі бапталмаған", "Authentication is not configured yet"],
   setup: ["Для включения входа администратору нужно настроить Supabase по инструкции SUPABASE_SETUP.md. Демо-вход и фиктивные SMS не используются.", "Кіруді қосу үшін әкімші SUPABASE_SETUP.md нұсқаулығымен Supabase баптауы керек. Жалған кіру мен SMS қолданылмайды.", "An administrator must configure Supabase using SUPABASE_SETUP.md. No simulated login or SMS is used."],
   loading: ["Загрузка…", "Жүктелуде…", "Loading…"],
@@ -60,9 +66,17 @@ export type AuthKey = keyof typeof messages;
 export const authText = (lang: Lang, key: AuthKey) => messages[key][{ ru: 0, kk: 1, en: 2 }[lang]];
 
 export function authErrorKey(error: unknown): AuthKey {
-  const code = (error as { code?: string })?.code || "";
+  const details = error as { code?: string; status?: number; message?: string } | null;
+  const code = typeof details?.code === "string" ? details.code : "";
+  const message = typeof details?.message === "string" ? details.message.toLowerCase() : "";
   if (code === "unsaved_changes") return "syncError";
-  if (code.includes("rate") || code === "over_email_send_rate_limit" || code === "over_sms_send_rate_limit") return "rate";
+  if (code === "over_email_send_rate_limit" || message === "email rate limit exceeded") return "emailRate";
+  if (code === "over_sms_send_rate_limit") return "smsRate";
+  if (code === "phone_provider_disabled" || message === "unsupported phone provider") return "phoneProvider";
+  if (code === "email_provider_disabled" || code === "email_address_not_authorized"
+    || message === "error sending confirmation email" || message === "error sending recovery email") return "emailDelivery";
+  if (code === "sms_send_failed") return "smsDelivery";
+  if (code.includes("rate") || details?.status === 429) return "rate";
   if (code === "invalid_credentials" || code === "email_not_confirmed") return "credentials";
   if (code === "otp_expired" || code === "otp_disabled") return "otpError";
   if (code === "provider_disabled" || code === "validation_failed" || code === "identity_already_exists") return "provider";

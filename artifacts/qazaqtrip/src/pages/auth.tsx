@@ -9,6 +9,7 @@ import { supabase, authRedirect } from "@/lib/supabase";
 import { authText, authErrorKey, type AuthKey } from "@/lib/auth-copy";
 import { phoneE164, validEmail } from "@/lib/travel-data";
 import { cn } from "@/lib/utils";
+import { subscribeAuthDiagnostics, type AuthDiagnostic } from "@/lib/auth-diagnostics";
 
 const inputClass = "mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring/40";
 const buttonClass = "flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50";
@@ -33,6 +34,7 @@ export default function AuthPage() {
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<AuthKey | null>(null);
+  const [diagnostic, setDiagnostic] = useState<AuthDiagnostic | null>(null);
   const [error, setError] = useState<AuthKey | null>(() => new URLSearchParams(window.location.search).has("error") || window.location.hash.includes("error=") ? "error" : null);
   const signup = mode === "signup";
   const reset = mode === "reset-password";
@@ -48,18 +50,20 @@ export default function AuthPage() {
   useEffect(() => {
     if (callback && !loading && session) navigate("/", { replace: true });
   }, [callback, loading, session, navigate]);
+  useEffect(() => subscribeAuthDiagnostics(setDiagnostic), []);
 
   const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setError(null); setSuccess(null);
+    setBusy(true); setError(null); setSuccess(null); setDiagnostic(null);
     try { await fn(); } catch (e) { setError(authErrorKey(e)); } finally { setBusy(false); }
   };
   const sendPhone = async () => {
+    setDiagnostic(null);
     const number = phoneE164(country, phone);
     if (!number || (signup && !name.trim())) { setError("invalid"); return; }
     await run(async () => {
       const { error } = await supabase!.auth.signInWithOtp({
         phone: number,
-        options: { shouldCreateUser: signup, ...(signup ? { data: { name: name.trim() } } : {}) },
+        options: { channel: "sms", shouldCreateUser: signup, ...(signup ? { data: { name: name.trim() } } : {}) },
       });
       if (error) throw error;
       setSentTo(number); setCooldown(60); setSuccess("sentCode");
@@ -68,6 +72,7 @@ export default function AuthPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase || busy) return;
+    setDiagnostic(null);
     if (method === "phone" && !forgot && !reset) {
       if (!sentTo) { await sendPhone(); return; }
       if (!/^\d{6}$/.test(otp)) { setError("otpError"); return; }
@@ -147,7 +152,13 @@ export default function AuthPage() {
               {(["email", "phone"] as const).map(m => <button key={m} type="button" disabled={busy} aria-pressed={method === m} onClick={() => { setMethod(m); setError(null); setSuccess(null); }} className={cn("flex-1 rounded-full px-4 py-2 text-sm", method === m && "bg-card shadow-sm")}>{a(m === "email" ? "byEmail" : "byPhone")}</button>)}
             </div>}
             {success && <p role="status" className="mt-5 rounded-xl bg-secondary p-4 text-sm">{a(success)}</p>}
-            {error && <p role="alert" className="mt-5 rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{a(error)}</p>}
+            {error && <div role="alert" className="mt-5 rounded-xl border border-destructive/30 p-4 text-sm text-destructive">
+              <p>{a(error)}</p>
+              {diagnostic && <details data-testid="auth-diagnostic" className="mt-3">
+                <summary className="cursor-pointer">{a("diagnosticDetails")}</summary>
+                <pre className="mt-2 whitespace-pre-wrap break-all text-xs">{JSON.stringify(diagnostic, null, 2)}</pre>
+              </details>}
+            </div>}
             {reset && !recovery && !success ? <p className="mt-5 text-sm">{a("recoveryRequired")}</p> :
               <form onSubmit={submit} className="mt-6 space-y-4">
                 <fieldset disabled={busy || (reset && success === "passwordUpdated")} className="space-y-4 disabled:opacity-70">

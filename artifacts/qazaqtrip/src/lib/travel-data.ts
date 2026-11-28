@@ -71,6 +71,16 @@ export function mergeLegacy(current: TravelData, old: TravelData): TravelData {
 
 export const validEmail = (value: string) => z.email().safeParse(value.trim()).success;
 export const phoneE164 = (country: string, number: string) => {
-  const normalized = `${country}${number.replace(/[\s()-]/g, "")}`;
+  if (!/^\+[1-9]\d{0,3}$/.test(country)) return null;
+  let national = number.replace(/[\s()-]/g, "");
+  if (national.startsWith("+")) {
+    if (!national.startsWith(country)) return null;
+    national = national.slice(country.length);
+  } else if (country === "+7" && /^[78]\d{10}$/.test(national)) {
+    // Accept a pasted +7/7 international number or domestic trunk prefix 8
+    // without adding the selected country code twice.
+    national = national.slice(1);
+  }
+  const normalized = `${country}${national}`;
   return /^\+[1-9]\d{7,14}$/.test(normalized) && (country !== "+7" || /^\+7\d{10}$/.test(normalized)) ? normalized : null;
 };
