@@ -1,11 +1,20 @@
 import { createClient } from "@supabase/supabase-js";
+import { authRedirectUrl, canonicalAuthEntry, type AuthUrlContext } from "./auth-redirect";
 
-declare const __SUPABASE_CONFIG__: { url: string; key: string };
+declare const __SUPABASE_CONFIG__: { url: string; key: string; authOrigin: string };
 const config = __SUPABASE_CONFIG__;
+const authUrlContext: AuthUrlContext = {
+  production: import.meta.env.PROD,
+  browserOrigin: window.location.origin,
+  basePath: import.meta.env.BASE_URL,
+  productionOrigin: config.authOrigin,
+};
+const canonicalEntry = canonicalAuthEntry(authUrlContext, window.location.pathname);
+if (canonicalEntry) window.location.replace(canonicalEntry);
 
 // Only the public project URL and publishable (or legacy anon) key belong in a browser.
 // Never pass service_role or sb_secret keys through Vite.
-export const supabase = config.url && config.key ? createClient(config.url, config.key, {
+export const supabase = !canonicalEntry && config.url && config.key ? createClient(config.url, config.key, {
   auth: {
     flowType: "pkce",
     persistSession: true,
@@ -16,5 +25,5 @@ export const supabase = config.url && config.key ? createClient(config.url, conf
 }) : null;
 
 export function authRedirect(path: string) {
-  return new URL(`${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`, window.location.origin).href;
+  return authRedirectUrl(path, authUrlContext);
 }

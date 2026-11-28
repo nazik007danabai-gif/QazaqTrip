@@ -197,6 +197,20 @@ test("Google sign-in uses OAuth PKCE", async ({ page }) => {
   expect(url.searchParams.get("redirect_to")).toBe("http://127.0.0.1:4173/callback");
 });
 
+test("production moves a wrong-origin auth page before creating a PKCE session", async ({ page }) => {
+  test.skip(process.env.PWA_TEST !== "1", "Canonical-origin guard applies to production builds only.");
+  const mock = await mockSupabase(page);
+  await page.route("https://old-preview.pike.replit.dev/**", async route => {
+    const source = new URL(route.request().url());
+    const response = await page.request.get(`http://127.0.0.1:4173${source.pathname}${source.search}`);
+    await route.fulfill({ response });
+  });
+  await page.goto("https://old-preview.pike.replit.dev/callback?code=old-flow-must-not-be-forwarded");
+  await expect(page).toHaveURL("http://127.0.0.1:4173/login");
+  await expect(page.getByTestId("auth-google")).toBeVisible();
+  expect(mock.calls.some(call => call.path.includes("grant_type=pkce"))).toBe(false);
+});
+
 test("manual Google linking uses the authenticated identity endpoint", async ({ page }) => {
   const mock = await mockSupabase(page);
   await page.route("https://auth.qazaqtrip.test/linked-provider", route => route.fulfill({ contentType: "text/html", body: "Local identity provider fixture" }));

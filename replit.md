@@ -37,6 +37,7 @@ QazaqTrip helps travelers discover Kazakhstan, plan itineraries, estimate trip b
 - Future real AI providers must connect through the server. Never embed provider credentials in browser code.
 - PWA caches only the public static shell and catalog photos, never Supabase/auth/API responses or personal data. Offline restarts intentionally require a network connection to hydrate private data; do not add a personal offline store without a separate privacy decision.
 - Service Worker runs in production only to avoid stale Vite/HMR modules. Updates require an explicit action and must not bypass pending-write protection. See `PWA_SETUP.md` for installation and verification.
+- Production auth callbacks must use the verified published origin, not the initiating Preview origin. **Why:** PKCE verifiers are origin-bound; moving only the callback can break login. A wrong-origin production page must move to the canonical login before initializing Supabase, without forwarding codes/tokens. Development and isolated test builds stay local.
 
 ## Product
 

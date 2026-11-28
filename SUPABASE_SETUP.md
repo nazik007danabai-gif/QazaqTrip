@@ -211,14 +211,43 @@ Exposed schemas Data API, таблицы и функция существуют,
 cache командой `NOTIFY pgrst, 'reload schema';` в SQL Editor. Не отключайте RLS.
 Приложение не применяет миграцию автоматически с публичным ключом.
 
-Для текущего предпросмотра добавьте в Authentication → URL Configuration →
-Redirect URLs точные адреса:
+### Production-адрес и возврат после Google OAuth
 
-- `https://ef2ff538-9795-4faa-8abf-b615e92060bb-00-mc63lzmgunka.pike.replit.dev/callback`
-- `https://ef2ff538-9795-4faa-8abf-b615e92060bb-00-mc63lzmgunka.pike.replit.dev/reset-password`
+Основной опубликованный адрес QazaqTrip:
+`https://qazaq-trip.replit.app`.
 
-После публикации добавьте соответствующие адреса опубликованного приложения
-и укажите его корневой адрес в Site URL. Доступный публичный Auth API не позволяет
+В Authentication → URL Configuration используйте:
+
+- Site URL: `https://qazaq-trip.replit.app`
+- Redirect URLs: `https://qazaq-trip.replit.app/callback`
+  и `https://qazaq-trip.replit.app/reset-password`.
+
+Существующее разрешение `https://qazaq-trip.replit.app/**` также включает эти
+адреса. В Google Cloud URI возврата остаётся Supabase `/auth/v1/callback`,
+не адрес QazaqTrip и не Preview.
+
+Production-сборка явно закрепляет основной домен для Google-входа, привязки
+Google, подтверждения email и восстановления пароля. Адрес не берётся из
+`REPLIT_DEV_DOMAIN`, `REPLIT_DOMAINS` или устаревших `APP_URL`/`SITE_URL`.
+Новые переменные окружения для этого не требуются. Supabase URL и ключ не меняются.
+
+Production-сборка на постороннем origin сначала направляет на основной сайт,
+**до инициализации клиента Supabase**. Код старого callback, hash и токены при
+этом не переносятся: требуется начать новый вход. PKCE verifier привязан к
+origin, и его перенос между доменами не допускается.
+
+В обычной разработке callback остаётся на текущем origin; для проверки OAuth
+в Preview отдельно разрешите его текущие точные `/callback` и `/reset-password`
+адреса в Supabase. Вход, начатый в Preview, не является входом в опубликованное
+приложение. Для production всегда начинайте новый вход с основного домена.
+
+После согласованной публикации исправления обновите уже открытую PWA кнопкой
+«Обновить» или закройте её старые окна и откройте основной сайт заново.
+Установленная со старого Preview-адреса иконка остаётся привязана к старому
+origin: её следует заменить установкой с опубликованного сайта. Не очищайте
+хранилища, пока есть несохранённые изменения.
+
+Доступный публичный Auth API не позволяет
 проверить текущий список Redirect URLs, SMTP, парольную политику или доставку
 писем: это проверяется в Supabase Dashboard и реальным подтверждением почты.
 

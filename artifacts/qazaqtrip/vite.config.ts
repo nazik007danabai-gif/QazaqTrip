@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { PRODUCTION_AUTH_ORIGIN } from './src/lib/auth-redirect';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -40,7 +41,15 @@ if (supabaseUrl && new URL(supabaseUrl).protocol !== "https:") {
 
 export default defineConfig({
   define: {
-    __SUPABASE_CONFIG__: JSON.stringify({ url: supabaseUrl, key: supabaseKey }),
+    __SUPABASE_CONFIG__: JSON.stringify({
+      url: supabaseUrl,
+      key: supabaseKey,
+      // Only the isolated browser-test build uses localhost. Published builds
+      // always use the verified canonical origin, never workspace environment URLs.
+      authOrigin: process.env.PWA_TEST === "1"
+        ? "http://127.0.0.1:4173"
+        : PRODUCTION_AUTH_ORIGIN,
+    }),
   },
   base: basePath,
   plugins: [
