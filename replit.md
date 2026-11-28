@@ -10,7 +10,7 @@ QazaqTrip helps travelers discover Kazakhstan, plan itineraries, estimate trip b
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/qazaqtrip run dev` — frontend, started through its managed workflow
-- The travel demo does not require database credentials or AI API keys.
+- Supabase Auth and personal data require `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the Supabase migration described below. The AI demo requires no AI API key.
 
 ## Stack
 
