@@ -19,6 +19,7 @@ import AuthPage from '@/pages/auth';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { authText } from '@/lib/auth-copy';
+import { PwaStatus } from '@/components/pwa-status';
 
 const queryClient = new QueryClient();
 
@@ -66,7 +67,7 @@ function App() {
       <TooltipProvider>
         <I18nProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <AuthProvider><Router /></AuthProvider>
+            <AuthProvider><PwaStatus /><Router /></AuthProvider>
           </WouterRouter>
           <Toaster />
         </I18nProvider>

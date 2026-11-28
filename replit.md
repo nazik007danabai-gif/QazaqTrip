@@ -35,6 +35,8 @@ QazaqTrip helps travelers discover Kazakhstan, plan itineraries, estimate trip b
 - Writes are debounced, transactional and version-checked. Do not remove sync errors, conflict handling, or the pending-write guard on logout.
 - The AI assistant may use an explicitly labeled demonstration provider; never present its recommendations or estimated prices as verified current facts.
 - Future real AI providers must connect through the server. Never embed provider credentials in browser code.
+- PWA caches only the public static shell and catalog photos, never Supabase/auth/API responses or personal data. Offline restarts intentionally require a network connection to hydrate private data; do not add a personal offline store without a separate privacy decision.
+- Service Worker runs in production only to avoid stale Vite/HMR modules. Updates require an explicit action and must not bypass pending-write protection. See `PWA_SETUP.md` for installation and verification.
 
 ## Product
 
@@ -46,6 +48,7 @@ Discovery catalog, destination details, Leaflet/OpenStreetMap map, itinerary bui
 - White, dark green, sand, and beige visual identity with real Kazakhstan photographs.
 - All main interactions must work; no static-only mockup, dead buttons, or empty sections.
 - The project must be suitable for presenting to a teacher as a finished demonstration.
+- Extend the existing app incrementally: preserve its design, pages, Supabase connection and real features. PWA does not mean a rewrite, native-store submission, or replacing real functions with mocks.
 
 ## Gotchas
 

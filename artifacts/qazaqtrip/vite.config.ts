@@ -2,6 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -45,6 +46,66 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    VitePWA({
+      registerType: "prompt",
+      injectRegister: false,
+      manifestFilename: "manifest.json",
+      includeAssets: ["icons/*.png", "icons/*.svg"],
+      manifest: {
+        id: basePath,
+        name: "QazaqTrip",
+        short_name: "QazaqTrip",
+        description: "Путешествия по Казахстану: места, карта, маршруты и бюджет.",
+        lang: "ru",
+        start_url: basePath,
+        scope: basePath,
+        display: "standalone",
+        background_color: "#faf8f4",
+        theme_color: "#1e4839",
+        orientation: "any",
+        categories: ["travel", "navigation"],
+        icons: [
+          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        // Cache only the build's public, static shell. Never cache API responses,
+        // Supabase sessions, OAuth responses, map tiles, or user-generated data.
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        globIgnores: ["**/*.map", "photos/**"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: false,
+        navigateFallback: `${basePath}index.html`,
+        navigateFallbackAllowlist: [
+          new RegExp(`^${basePath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|\\?|(?:login|signup|forgot-password|destinations(?:/[^/?]+)?|map|ai|routes|favorites|budget)(?:\\?|$))`),
+        ],
+        navigateFallbackDenylist: [
+          /\/(?:api|auth|callback|reset-password)(?:[/?]|$)/,
+          /[?&](?:code|token|token_hash|access_token|refresh_token|error|error_description)=/i,
+        ],
+        // Public catalog photos are the only runtime cache. No cross-origin
+        // requests are intercepted; Supabase/Google/OSM always use the network.
+        runtimeCaching: [{
+          urlPattern: ({ url, request }) => url.origin === self.location.origin
+            && url.pathname.startsWith(new URL("photos/", self.location.href).pathname)
+            && /\.(?:jpe?g|png|webp)$/i.test(url.pathname)
+            && !url.search && !request.headers.has("authorization"),
+          handler: "CacheFirst",
+          options: {
+            cacheName: "qazaqtrip-public-photos-v1",
+            cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 40, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+          },
+        }],
+      },
+      // Never cache Vite/HMR source modules. Offline support is verified against
+      // the production build; development keeps live editing and auth intact.
+      devOptions: { enabled: false },
+    }),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
@@ -74,7 +135,9 @@ export default defineConfig({
   },
   root: path.resolve(import.meta.dirname),
   build: {
-    outDir: path.resolve(import.meta.dirname, 'dist/public'),
+    outDir: process.env.PWA_TEST === "1"
+      ? path.resolve(import.meta.dirname, "../../generated-artifacts/qazaqtrip-pwa")
+      : path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
   },
   server: {

@@ -53,8 +53,8 @@ export default function Destinations() {
       <PageHeader eyebrow={`${PLACES.length} ${t("places_n")}`} title={t("dest_title")} sub={t("dest_sub")} />
 
       <div className="sticky top-16 z-30 -mx-4 mb-8 space-y-3 bg-background/90 px-4 py-3 backdrop-blur-xl md:mx-0 md:rounded-3xl md:border md:border-border md:px-5">
-        <div className="flex flex-col gap-3 md:flex-row">
-          <label className="flex flex-1 items-center gap-2 rounded-full border border-input bg-card px-4">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-card px-4">
             <Search className="h-4 w-4 text-muted-foreground" />
             <input
               data-testid="input-search"
@@ -69,15 +69,15 @@ export default function Destinations() {
               </button>
             )}
           </label>
-          <div className="flex gap-2">
-            <select data-testid="select-region" value={region} onChange={(e) => setParam("region", e.target.value)} className="flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm md:flex-none">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
+            <select data-testid="select-region" value={region} onChange={(e) => setParam("region", e.target.value)} className="min-w-0 flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm">
               <option value="all">{t("all_regions")}</option>
               {REGIONS.map((r) => <option key={r.id} value={r.id}>{tr(r.name)}</option>)}
             </select>
-            <select data-testid="select-price" value={cap} onChange={(e) => setCap(Number(e.target.value))} className="flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm md:flex-none">
+            <select data-testid="select-price" value={cap} onChange={(e) => setCap(Number(e.target.value))} className="min-w-0 flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm">
               {PRICE_CAPS.map((c) => <option key={c} value={c}>{c === 0 ? t("any_price") : `${t("max_cost")} ${c.toLocaleString("ru-RU")} ₸`}</option>)}
             </select>
-            <select data-testid="select-sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm md:flex-none">
+            <select data-testid="select-sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="col-span-2 min-w-0 flex-1 rounded-full border border-input bg-card px-4 py-2.5 text-sm sm:col-auto">
               <option value="name">{t("sort_name")}</option>
               <option value="cheap">{t("sort_cheap")}</option>
               <option value="short">{t("sort_short")}</option>

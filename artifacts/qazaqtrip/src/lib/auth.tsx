@@ -110,11 +110,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (pending || running) { event.preventDefault(); event.returnValue = ""; }
     };
     window.addEventListener("beforeunload", beforeUnload);
-    const online = () => { if (!blocked) void flush().catch(() => {}); };
+    const online = () => {
+      if (!blocked) void flush().catch(() => {});
+    };
     window.addEventListener("online", online);
 
     void (async () => {
       try {
+        if (!navigator.onLine) throw new Error("OFFLINE");
         const [profileResult, dataResult] = await Promise.all([
           client.from("profiles").select("name,home_region").eq("id", userId).single(),
           client.from("travel_data").select("favorites,routes,draft,budgets,chat,version").eq("user_id", userId).single(),
@@ -139,7 +142,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setReadyId(userId);
         setSync("ready");
       } catch {
-        if (active) setSync("loadError");
+        if (active) {
+          setSync("loadError");
+          // A fresh offline launch has no private-data cache. Retry loading from
+          // Supabase on reconnect rather than showing an indefinitely blocked UI.
+          const reloadWhenOnline = () => { if (active) setAttempt(n => n + 1); };
+          window.addEventListener("online", reloadWhenOnline, { once: true });
+          unsub.push(() => window.removeEventListener("online", reloadWhenOnline));
+        }
       }
     })();
     return () => {
