@@ -1,25 +1,20 @@
 // Allowlisted metadata only. Never read request bodies/headers, session data,
 // arbitrary provider messages, URLs with queries, email addresses or numbers.
-const endpoints = new Set(["/auth/v1/signup", "/auth/v1/otp", "/auth/v1/recover",
+const endpoints = new Set(["/auth/v1/signup", "/auth/v1/recover",
   "/auth/v1/verify", "/auth/v1/token", "/auth/v1/user", "/auth/v1/resend"]);
 
 const messages: Record<string, string> = {
   over_email_send_rate_limit: "email rate limit exceeded",
-  over_sms_send_rate_limit: "SMS send rate limit exceeded",
   over_request_rate_limit: "Authentication request rate limit exceeded",
-  phone_provider_disabled: "Unsupported phone provider",
   email_provider_disabled: "Email provider disabled",
   email_address_not_authorized: "Email address not authorized",
   email_address_invalid: "Invalid email address",
-  sms_send_failed: "SMS provider could not send the message",
   unexpected_failure: "Authentication service failed; inspect Auth logs using requestId",
   validation_failed: "Authentication input validation failed",
   signup_disabled: "Signups are disabled",
-  phone_exists: "Phone account already exists",
   user_already_exists: "Account already exists",
   invalid_credentials: "Invalid login credentials",
   email_not_confirmed: "Email not confirmed",
-  phone_not_confirmed: "Phone not confirmed",
   otp_expired: "OTP invalid or expired",
   otp_disabled: "OTP disabled",
   weak_password: "Password does not meet server policy",
@@ -30,8 +25,6 @@ const messages: Record<string, string> = {
 };
 const legacyMessages: Record<string, string> = {
   "email rate limit exceeded": "over_email_send_rate_limit",
-  "sms rate limit exceeded": "over_sms_send_rate_limit",
-  "unsupported phone provider": "phone_provider_disabled",
   "email address not authorized": "email_address_not_authorized",
   "error sending confirmation email": "unexpected_failure",
 };

@@ -16,16 +16,13 @@ test("registration exposes safe real-error diagnostics without retrying or leaki
     }
     const path = new URL(req.url()).pathname;
     sent.push({ path, body: req.postDataJSON() });
-    const isEmail = path.endsWith("/signup");
     await route.fulfill({
-      status: isEmail ? 429 : 400, contentType: "application/json",
+      status: 429, contentType: "application/json",
       headers: {
         "access-control-allow-origin": "*", "x-supabase-api-version": "2024-01-01",
         "sb-request-id": requestId, "access-control-expose-headers": "x-supabase-api-version,sb-request-id",
       },
-      body: JSON.stringify(isEmail
-        ? { code: "over_email_send_rate_limit", message: "email rate limit exceeded" }
-        : { code: "phone_provider_disabled", message: "Unsupported phone provider" }),
+      body: JSON.stringify({ code: "over_email_send_rate_limit", message: "email rate limit exceeded" }),
     });
   });
   await page.goto("/signup");
@@ -42,20 +39,10 @@ test("registration exposes safe real-error diagnostics without retrying or leaki
   expect(sent.filter(call => call.path.endsWith("/signup"))).toHaveLength(1);
   await expect(page.getByRole("alert")).not.toContainText(/подожд/i);
 
-  await page.getByRole("button", { name: "По телефону", exact: true }).click();
-  await page.getByTestId("auth-phone").fill("+7 (701) 555-01-23");
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByRole("alert")).toContainText("Phone Provider");
-  await page.getByTestId("auth-diagnostic").locator("summary").click();
-  await expect(page.getByTestId("auth-diagnostic")).toContainText("phone_provider_disabled");
-  const otp = sent.filter(call => call.path.endsWith("/otp"));
-  expect(otp).toHaveLength(1);
-  expect(otp[0].body).toMatchObject({ phone: "+77015550123", create_user: true, channel: "sms" });
-  await expect(page.getByTestId("auth-otp")).not.toBeVisible();
   const visibleDiagnostics = await page.getByTestId("auth-diagnostic").innerText();
   const allLogs = logs.join("\n");
   expect(allLogs).toContain("[QazaqTrip Auth]");
-  for (const value of ["private-diagnostic@example.com", "private-password-123!", "Diagnostic private name", "77015550123"]) {
+  for (const value of ["private-diagnostic@example.com", "private-password-123!", "Diagnostic private name"]) {
     expect(visibleDiagnostics).not.toContain(value);
     expect(allLogs).not.toContain(value);
   }

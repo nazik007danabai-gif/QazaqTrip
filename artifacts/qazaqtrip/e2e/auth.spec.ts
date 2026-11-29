@@ -36,10 +36,7 @@ async function mockSupabase(page: Page) {
       else result = fakeSession();
     } else if (url.pathname.endsWith("/user")) result = user;
     else if (url.pathname.endsWith("/signup")) result = { user, session: null };
-    else if (url.pathname.endsWith("/verify")) {
-      if (body.token === "000000") { status = 403; result = { code: "otp_expired", msg: "Expired" }; }
-      else result = fakeSession();
-    } else if (url.pathname.endsWith("/user/identities/authorize")) result = { url: "https://auth.qazaqtrip.test/linked-provider" };
+    else if (url.pathname.endsWith("/user/identities/authorize")) result = { url: "https://auth.qazaqtrip.test/linked-provider" };
     else if (url.pathname.endsWith("/profiles")) {
       if (failLoad) { status = 400; result = { message: "Table not configured" }; }
       else result = profile;
@@ -125,24 +122,24 @@ test("rejects bad login, persists account data across reload and clears on logou
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("phone OTP is real SDK flow with +7, cooldown, invalid code and verification", async ({ page }) => {
+test("phone sign-in is absent on both auth pages in every language", async ({ page }) => {
   const mock = await mockSupabase(page);
-  await page.goto("/signup");
-  await page.getByRole("button", { name: "По телефону", exact: true }).click();
-  await page.getByTestId("auth-name").fill("Traveler");
-  await page.getByTestId("auth-phone").fill("7011234567");
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("auth-otp")).toBeVisible();
-  const otpCall = mock.calls.find(x => x.path.includes("/otp"));
-  expect(otpCall?.body.phone).toBe("+77011234567");
-  expect(otpCall?.body.create_user).toBe(true);
-  await expect(page.getByRole("button", { name: /Отправить код ещё раз/ })).toBeDisabled();
-  await page.getByTestId("auth-otp").fill("000000");
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByRole("alert")).toContainText("Код неверен");
-  await page.getByTestId("auth-otp").fill("123456");
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("button-profile")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    for (const lang of ["ru", "kk", "en"]) {
+      await page.getByTestId(`button-lang-${lang}`).click();
+      await expect(page.getByTestId("auth-email")).toBeVisible();
+      await expect(page.getByTestId("auth-password")).toBeVisible();
+      await expect(page.getByTestId("auth-google")).toBeVisible();
+      await expect(page.getByTestId("auth-phone")).toHaveCount(0);
+      await expect(page.getByTestId("auth-otp")).toHaveCount(0);
+      await expect(page.locator('input[type="tel"], input[autocomplete="one-time-code"], select')).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^(По телефону|Телефон арқылы|Phone)$/ })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  }
+  expect(mock.calls.some(call => /\/(?:otp|verify)(?:[?]|$)/.test(call.path))).toBe(false);
 });
 
 test("password recovery email and PKCE callback allow changing password", async ({ page }) => {
@@ -221,16 +218,6 @@ test("manual Google linking uses the authenticated identity endpoint", async ({ 
   const call = mock.calls.find(x => x.path.includes("/user/identities/authorize"));
   expect(call).toBeTruthy();
   expect(new URL(`https://auth.qazaqtrip.test${call!.path}`).searchParams.get("code_challenge_method")).toBe("s256");
-});
-
-test("phone login does not create a new account", async ({ page }) => {
-  const mock = await mockSupabase(page);
-  await page.goto("/login");
-  await page.getByRole("button", { name: "По телефону", exact: true }).click();
-  await page.getByTestId("auth-phone").fill("7011234567");
-  await page.getByTestId("auth-submit").click();
-  await expect(page.getByTestId("auth-otp")).toBeVisible();
-  expect(mock.calls.find(x => x.path.includes("/otp"))?.body.create_user).toBe(false);
 });
 
 test("load failure does not expose editable empty personal data", async ({ page }) => {

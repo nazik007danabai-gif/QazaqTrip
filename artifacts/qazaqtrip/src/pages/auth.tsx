@@ -7,8 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase, authRedirect } from "@/lib/supabase";
 import { authText, authErrorKey, type AuthKey } from "@/lib/auth-copy";
-import { phoneE164, validEmail } from "@/lib/travel-data";
-import { cn } from "@/lib/utils";
+import { validEmail } from "@/lib/travel-data";
 import { subscribeAuthDiagnostics, type AuthDiagnostic } from "@/lib/auth-diagnostics";
 
 const inputClass = "mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring/40";
@@ -21,17 +20,11 @@ export default function AuthPage() {
   const { lang } = useI18n();
   const a = (key: AuthKey) => authText(lang, key);
   const { session, loading, recovery, signOut } = useAuth();
-  const [method, setMethod] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [visible, setVisible] = useState(false);
-  const [country, setCountry] = useState("+7");
-  const [phone, setPhone] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [otp, setOtp] = useState("");
-  const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<AuthKey | null>(null);
   const [diagnostic, setDiagnostic] = useState<AuthDiagnostic | null>(null);
@@ -43,11 +36,6 @@ export default function AuthPage() {
   useSeo(a(signup ? "signup" : reset || forgot ? "reset" : "login"), a("subtitle"));
 
   useEffect(() => {
-    if (!cooldown) return;
-    const timer = setTimeout(() => setCooldown(n => Math.max(0, n - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
-  useEffect(() => {
     if (callback && !loading && session) navigate("/", { replace: true });
   }, [callback, loading, session, navigate]);
   useEffect(() => subscribeAuthDiagnostics(setDiagnostic), []);
@@ -56,33 +44,10 @@ export default function AuthPage() {
     setBusy(true); setError(null); setSuccess(null); setDiagnostic(null);
     try { await fn(); } catch (e) { setError(authErrorKey(e)); } finally { setBusy(false); }
   };
-  const sendPhone = async () => {
-    setDiagnostic(null);
-    const number = phoneE164(country, phone);
-    if (!number || (signup && !name.trim())) { setError("invalid"); return; }
-    await run(async () => {
-      const { error } = await supabase!.auth.signInWithOtp({
-        phone: number,
-        options: { channel: "sms", shouldCreateUser: signup, ...(signup ? { data: { name: name.trim() } } : {}) },
-      });
-      if (error) throw error;
-      setSentTo(number); setCooldown(60); setSuccess("sentCode");
-    });
-  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase || busy) return;
     setDiagnostic(null);
-    if (method === "phone" && !forgot && !reset) {
-      if (!sentTo) { await sendPhone(); return; }
-      if (!/^\d{6}$/.test(otp)) { setError("otpError"); return; }
-      await run(async () => {
-        const { error } = await supabase!.auth.verifyOtp({ phone: sentTo, token: otp, type: "sms" });
-        if (error) throw error;
-        navigate("/", { replace: true });
-      });
-      return;
-    }
     if ((!reset && !validEmail(email)) ||
       ((signup || reset) && (password.length < 12 || password !== confirmation)) ||
       (signup && !name.trim())) { setError("invalid"); return; }
@@ -148,9 +113,6 @@ export default function AuthPage() {
             <p role="status" className="mt-6">{a(error ? error : "recoveryRequired")}</p>
             <Link href="/login" className="mt-4 inline-block text-primary underline">{a("back")}</Link>
           </> : <>
-            {!forgot && !reset && <div role="group" className="mt-6 flex rounded-full bg-secondary p-1">
-              {(["email", "phone"] as const).map(m => <button key={m} type="button" disabled={busy} aria-pressed={method === m} onClick={() => { setMethod(m); setError(null); setSuccess(null); }} className={cn("flex-1 rounded-full px-4 py-2 text-sm", method === m && "bg-card shadow-sm")}>{a(m === "email" ? "byEmail" : "byPhone")}</button>)}
-            </div>}
             {success && <p role="status" className="mt-5 rounded-xl bg-secondary p-4 text-sm">{a(success)}</p>}
             {error && <div role="alert" className="mt-5 rounded-xl border border-destructive/30 p-4 text-sm text-destructive">
               <p>{a(error)}</p>
@@ -163,21 +125,6 @@ export default function AuthPage() {
               <form onSubmit={submit} className="mt-6 space-y-4">
                 <fieldset disabled={busy || (reset && success === "passwordUpdated")} className="space-y-4 disabled:opacity-70">
                   {signup && <label className="block text-sm font-medium">{a("name")}<input data-testid="auth-name" className={inputClass} value={name} onChange={e => setName(e.target.value)} required maxLength={100} autoComplete="name" /></label>}
-                  {method === "phone" && !reset && !forgot ? <>
-                    {!sentTo ? <div className="flex items-end gap-2">
-                      <label className="block w-32 shrink-0 text-sm font-medium">{a("country")}<select aria-label={a("country")} className={inputClass} value={country} onChange={e => setCountry(e.target.value)}>
-                        <option value="+7">KZ +7</option><option value="+996">KG +996</option><option value="+998">UZ +998</option><option value="+90">TR +90</option><option value="+44">GB +44</option><option value="+1">US/CA +1</option>
-                      </select></label>
-                      <label className="block min-w-0 flex-1 text-sm font-medium">{a("phone")}<input data-testid="auth-phone" type="tel" autoComplete="tel-national" inputMode="tel" className={inputClass} value={phone} onChange={e => setPhone(e.target.value)} required /></label>
-                    </div> : <>
-                      <p className="text-sm">{sentTo}</p>
-                      <label className="block text-sm font-medium">{a("code")}<input data-testid="auth-otp" className={`${inputClass} font-mono tracking-[0.4em]`} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} /></label>
-                      <div className="flex flex-wrap gap-4 text-sm">
-                        <button type="button" disabled={cooldown > 0} onClick={() => void sendPhone()} className="text-primary underline disabled:text-muted-foreground">{a("resend")}{cooldown > 0 ? ` (${cooldown})` : ""}</button>
-                        <button type="button" onClick={() => { setSentTo(null); setOtp(""); setSuccess(null); }} className="underline">{a("changePhone")}</button>
-                      </div>
-                    </>}
-                  </> : <>
                     {!reset && <label className="block text-sm font-medium">{a("email")}<input data-testid="auth-email" type="email" autoComplete="email" className={inputClass} value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} /></label>}
                     {!forgot && <>
                       <label className="block text-sm font-medium">{a(reset ? "newPassword" : "password")}
@@ -190,8 +137,7 @@ export default function AuthPage() {
                       </>}
                       {!signup && !reset && <Link href="/forgot-password" className="block text-right text-sm text-primary underline">{a("forgot")}</Link>}
                     </>}
-                  </>}
-                  <button data-testid="auth-submit" className={buttonClass}>{a(busy ? "loading" : forgot ? "reset" : reset ? "updatePassword" : method === "phone" ? sentTo ? "verify" : "sendCode" : signup ? "signup" : "login")}<ArrowRight size={16} /></button>
+                  <button data-testid="auth-submit" className={buttonClass}>{a(busy ? "loading" : forgot ? "reset" : reset ? "updatePassword" : signup ? "signup" : "login")}<ArrowRight size={16} /></button>
                 </fieldset>
               </form>}
             {!forgot && !reset && <>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearPersonalMemory, favStore, langStore, profileStore, routesStore } from "../src/lib/store";
-import { hydrate, mergeLegacy, phoneE164, readLegacy, snapshot, travelSchema, validEmail } from "../src/lib/travel-data";
+import { hydrate, mergeLegacy, readLegacy, snapshot, travelSchema, validEmail } from "../src/lib/travel-data";
 
 const values = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", {
@@ -10,13 +10,6 @@ Object.defineProperty(globalThis, "localStorage", {
 
 beforeEach(() => { values.clear(); clearPersonalMemory(); });
 describe("validation and private stores", () => {
-  it("normalizes Kazakhstan and international numbers to E.164", () => {
-    expect(phoneE164("+7", "(701) 123-45-67")).toBe("+77011234567");
-    expect(phoneE164("+7", "87011234567")).toBe("+77011234567");
-    expect(phoneE164("+7", "123")).toBeNull();
-    expect(phoneE164("+44", "7700900123")).toBe("+447700900123");
-    expect(phoneE164("+7", "abc1234567")).toBeNull();
-  });
   it("validates email", () => {
     expect(validEmail(" person@example.org ")).toBe(true);
     expect(validEmail("not-an-email")).toBe(false);

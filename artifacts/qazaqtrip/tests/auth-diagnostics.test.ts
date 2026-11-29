@@ -1,27 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthDiagnosticFetch, safeAuthDiagnostic, subscribeAuthDiagnostics } from "../src/lib/auth-diagnostics";
 import { authErrorKey, authText } from "../src/lib/auth-copy";
-import { phoneE164 } from "../src/lib/travel-data";
 
 afterEach(() => vi.restoreAllMocks());
 const requestId = "01a221bc-146d-72fd-80c3-ec3ee23cbb65";
 
 describe("safe real Auth error diagnostics", () => {
-  it("recognizes the real email 429 and disabled phone 400, including legacy responses", () => {
+  it("recognizes the real email 429, including legacy responses", () => {
     const email = safeAuthDiagnostic("/auth/v1/signup", new Response("", {
       status: 429, headers: { "sb-request-id": requestId },
     }), { code: "over_email_send_rate_limit", message: "email rate limit exceeded" });
     expect(email).toMatchObject({ httpStatus: 429, code: "over_email_send_rate_limit", requestId });
-    const phone = safeAuthDiagnostic("/auth/v1/otp", new Response("", { status: 400 }),
-      { code: 400, msg: "Unsupported phone provider" });
-    expect(phone.code).toBe("phone_provider_disabled");
     expect(authErrorKey({ status: 429, code: email.code })).toBe("emailRate");
-    expect(authErrorKey({ status: 400, code: phone.code })).toBe("phoneProvider");
     expect(authErrorKey({ status: 429 })).toBe("rate");
     expect(authErrorKey({ message: "email rate limit exceeded" })).toBe("emailRate");
     expect(authErrorKey({ code: "email_address_not_authorized" })).toBe("emailDelivery");
     expect(authErrorKey({ message: "Error sending confirmation email" })).toBe("emailDelivery");
-    expect(authErrorKey({ code: "sms_send_failed" })).toBe("smsDelivery");
     for (const lang of ["ru", "kk", "en"] as const) {
       expect(authText(lang, "emailRate")).not.toMatch(/подожд|wait|күтің/i);
     }
@@ -42,7 +36,7 @@ describe("safe real Auth error diagnostics", () => {
     }
     expect(record).not.toHaveProperty("requestId");
     expect(record).not.toHaveProperty("retryAfterSeconds");
-    expect(safeAuthDiagnostic("/auth/v1/otp", new Response("", { status: 400 }), { message: "__proto__" }).code)
+    expect(safeAuthDiagnostic("/auth/v1/signup", new Response("", { status: 400 }), { message: "__proto__" }).code)
       .toBe("unclassified_auth_error");
   });
   it("forwards requests only once, logs safe metadata and leaves the original response for the SDK", async () => {
@@ -93,13 +87,4 @@ describe("safe real Auth error diagnostics", () => {
     expect(warning.mock.calls[1][1]).toMatchObject({ code: "unclassified_auth_error", httpStatus: 502 });
     expect(JSON.stringify(warning.mock.calls)).not.toContain("private-token");
   });
-});
-
-describe("+7 phone normalization without duplicate country codes", () => {
-  it.each(["7015550123", "+7 (701) 555-01-23", "7 701 555 01 23", "8 (701) 555-01-23"])(
-    "normalizes %s", value => expect(phoneE164("+7", value)).toBe("+77015550123"),
-  );
-  it.each(["+1 202 555 0100", "701555012", "770155501234", "701letters", "+7+77015550123"])(
-    "rejects %s", value => expect(phoneE164("+7", value)).toBeNull(),
-  );
 });
